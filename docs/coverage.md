@@ -150,17 +150,18 @@ proxy, trust a CA, weaken certificate validation, or expose a no-op TLS switch.
 
 ## Stable persona: what "consistency" means in practice
 
-Values derive from a seed of `origin + date + session salt`, so a site sees one stable persona
-per browser session. Per-call randomness would break image editors/audio tools and is itself a
-loud, unique signal. Observed behaviour:
+After the background configuration arrives, randomized surfaces use a seed
+scoped to the top-level origin and the frame origin, with separate browser
+containers/private contexts when available. It stays fixed across reloads
+and midnight, and changes with a new browser session. Other protections
+still use their existing generic defaults.
 
-```
-site A, reload 1       806dd20d
-site A, reload 2       806dd20d   <- stable, as intended
-site B, same session   b8589a2d   <- this damped value differs across origins
-site A, next session   18a9f38d   <- rotates, long-term linking through this surface reduced
-real canvas            ada5b8c5
-```
+Only the partition seed crosses into the page-world event. The session
+key stays in extension storage, and no origin-to-seed history is stored.
+The page can observe the delivered seed for its own partition. Reads before
+the asynchronous bridge reply can still use the shipped fallback; opaque
+or otherwise unidentified contexts may not receive a partition seed.
+This reduces linkability of the changed surfaces, not all browser tracking.
 
 ## Protection behaviour in detail
 

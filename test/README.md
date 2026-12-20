@@ -57,7 +57,7 @@ use `test/selftest.html` instead:
 
 - Record an extension-off baseline, then enable it and compare.
 - Enable **Damp client rects** separately. Element/Range hashes should change from
-  the baseline but remain stable for the same layout, origin, day, and session salt.
+  the baseline but remain stable for the same layout, origin partition, and browser session.
   Resizing or changing fonts/layout can legitimately change the hashes.
 - Enable **Default to en-US language / locale**. Check actual number, date and casing
   output, not only reported locale strings. The explicit `de-DE` example must stay

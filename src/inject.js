@@ -16,8 +16,8 @@
  * Runs in the MAIN world at document_start, before any page script.
  *
  * DESIGN RULES (these are why it doesn't break sites):
- *   1. Consistency over randomness. Values are derived from a seed of
- *      origin + date, so a site sees ONE stable persona for the day.
+ *   1. Consistency over randomness. Randomized values are derived from
+ *      a site-scoped browser-session seed, with no midnight rollover.
  *      Per-call randomness breaks image editors and is itself a signal.
  *   2. Never return null/undefined where a site expects a string. We return
  *      plausible generic values so feature-detection still succeeds.
@@ -63,12 +63,12 @@
     stats: false // opt-in: page-visible event channel, slightly easier to detect
   };
 
-  let salt = '';
+  let siteSeed = '';
   let active = true;
 
-  // Keys the page-visible config event may toggle, and the sealed-salt guard.
+  // Keys the page-visible config event may toggle, and the sealed-seed guard.
   const CONFIG_KEYS = new Set(Object.keys(cfg));
-  let saltSealed = false;
+  let seedSealed = false;
 
   // -------------------------------------------------------------------- rng
   function fnv1a(str) {
@@ -92,8 +92,7 @@
   function baseSeed() {
     let origin = '';
     try { origin = location.origin || location.href || ''; } catch (_) {}
-    const day = new Date().toISOString().slice(0, 10);   // rotates daily
-    return fnv1a(origin + '|' + day + '|' + salt);
+    return fnv1a(origin + '|' + siteSeed);
   }
 
   // ------------------------------------------------------------------ stats
@@ -1143,8 +1142,8 @@
   // ==================================================== control channel
   // Hardened listener. The MAIN world cannot authenticate this event (its
   // whole scope is page-visible), so it accepts only:
-  //   - the SALT once (first delivery seals it; later values are ignored,
-  //     so a page cannot rotate or reset the per-session persona seed),
+  //   - the scoped seed once (first delivery seals it; later values are ignored,
+  //     so a page cannot rotate or reset the document seed),
   //   - known boolean settings (anything else is rejected, never merged),
   //   - `allowlisted` as a pass-through FLAG only. Hooks are never removed,
   //     so no page-dispatched event can restore saved native references.
@@ -1153,9 +1152,9 @@
     try { msg = JSON.parse(ev.detail); } catch (_) { return; }
     if (!msg || typeof msg !== 'object' || Array.isArray(msg)) return;
 
-    if (!saltSealed && typeof msg.salt === 'string' && msg.salt.length > 0 && msg.salt.length <= 256) {
-      salt = msg.salt;
-      saltSealed = true;
+    if (!seedSealed && typeof msg.seed === 'string' && /^[0-9a-f]{64}$/.test(msg.seed)) {
+      siteSeed = msg.seed;
+      seedSealed = true;
     }
 
     if (msg.settings && typeof msg.settings === 'object' && !Array.isArray(msg.settings)) {

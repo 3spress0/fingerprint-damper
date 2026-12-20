@@ -23,7 +23,9 @@ It complements network blockers such as uBlock Origin:
 **Network blockers** stop requests.
 **Fingerprint Damper** changes what already-loaded scripts can read.
 
-The goal is a stable, common-looking browser profile rather than constantly changing random values.
+The goal is a consistent browser profile, not random values on every read.
+Randomized surfaces use a seed scoped to the top-level and frame origins
+for the browser session. Other protections keep their generic defaults.
 
 ## Protects
 

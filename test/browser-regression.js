@@ -59,7 +59,7 @@
   const close = (a, b) => assert(Math.abs(a - b) < 1e-8, `${a} != ${b}`);
   const skip = message => { const error = new Error(message); error.skipped = true; throw error; };
   const settings = (value) => document.dispatchEvent(new CustomEvent('__fpd_config', {
-    detail: JSON.stringify({ settings: value, salt: 'browser-regression-session' })
+    detail: JSON.stringify({ settings: value, seed: 'b'.repeat(64) })
   }));
 
   window.addEventListener('load', async () => {
