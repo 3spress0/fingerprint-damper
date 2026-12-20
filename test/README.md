@@ -211,3 +211,19 @@ comparisons, rounding and other layout APIs remain available.
   fingerprints are not normalized. No proxy or certificate trust changes are made. See [coverage and trust boundaries](../docs/coverage.md).
 - Browser-level/network fingerprints and adversarial bypasses are not certified by
   a passing regression suite. A browser-native privacy mode has a different scope.
+
+## Packaged Firefox smoke test
+
+With Python 3, Firefox 142+ and GeckoDriver installed, run from the repo root:
+
+```sh
+./package.sh
+python3 test/firefox-smoke.py fingerprint-damper-*.xpi
+```
+
+Use the exact XPI filename if multiple builds exist. Use `--firefox` and
+`--geckodriver` to point to executables outside PATH. The test uses an isolated
+temporary Firefox profile and loopback pages. It checks the packaged add-on's
+canvas output across repeated reads, navigation, reload, two origins,
+embedding origins, and a full Firefox restart. It does not measure anonymity
+or exercise third-party sites.
