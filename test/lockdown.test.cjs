@@ -139,7 +139,7 @@ function deferred() {
   return { promise, resolve };
 }
 const UI = { id: 'fingerprint-damper@3spress0', url: 'moz-extension://unit/src/options.html' };
-const PAGE = { id: UI.id, url: 'https://site.test/path', tab: { id: 7, url: 'https://site.test/path' } };
+const PAGE = { id: UI.id, frameId: 0, url: 'https://site.test/path', tab: { id: 7, url: 'https://site.test/path' } };
 const unrelated = { id: 99999, priority: 1, action: { type: 'block' }, condition: { urlFilter: 'untouched.test' } };
 function setup(options = {}) {
   const state = options.state || { settings: options.settings || {}, allowlist: [],
@@ -186,12 +186,8 @@ function setup(options = {}) {
     action: { async setBadgeText() {}, async setBadgeBackgroundColor() {} }
   };
   const context = vm.createContext({
-    browser, URL,
-    // The event page generates its session salt with the platform CSPRNG.
-    crypto: { getRandomValues(bytes) {
-      for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
-      return bytes;
-    } }
+    browser, URL, TextEncoder,
+    crypto: require('node:crypto').webcrypto
   });
   vm.runInContext(core, context);
   vm.runInContext(background, context);
@@ -386,11 +382,11 @@ test('session salt is one 64-hex value per browser session, shared across event-
   const session = {};
   const first = setup({ session });
   await first.ready();
-  assert.match(first.session.fpdSession.salt, /^[0-9a-f]{64}$/);
+  assert.match(first.session.fpdSession.seedKey, /^[0-9a-f]{64}$/);
   assert.equal(first.session.fpdSession.settings.netBlock, false, 'snapshot carries the shipped profile');
   const restarted = setup({ session });
   await restarted.ready();
-  assert.equal(restarted.session.fpdSession.salt, first.session.fpdSession.salt,
+  assert.equal(restarted.session.fpdSession.seedKey, first.session.fpdSession.seedKey,
     'salt survives event-page restarts within a session');
 });
 
@@ -399,14 +395,37 @@ test('session snapshot mirrors settings and allowlist changes before broadcast',
   await env.ready();
   await env.send({ type: 'toggleAllowlist', origin: 'https://snap.test' });
   assert.ok(env.session.fpdSession.allowlist.includes('https://snap.test'));
-  const salt = env.session.fpdSession.salt;
+  const salt = env.session.fpdSession.seedKey;
   assert.equal((await env.settings({ notify: true })).ok, true);
   assert.equal(env.session.fpdSession.settings.notify, true);
-  assert.equal(env.session.fpdSession.salt, salt, 'salt unchanged by settings writes');
+  assert.equal(env.session.fpdSession.seedKey, salt, 'salt unchanged by settings writes');
   assert.ok(policy.keys.every(key => !Object.hasOwn(env.session.fpdSession.settings, key)),
     'lockdown keys excluded from the public snapshot');
-  const cfg = await env.send({ type: 'getConfig' }, { ...UI, url: 'https://snap.test/' });
+  const cfg = await env.send({ type: 'getConfig' }, { ...PAGE, url: 'https://snap.test/' });
   assert.equal(cfg.allowlisted, true);
   assert.equal(cfg.settings.notify, true);
-  assert.equal(cfg.salt, salt);
+  assert.match(cfg.seed, /^[0-9a-f]{64}$/);
+  assert.notEqual(cfg.seed, salt);
+});
+
+
+test('config seeds are session-scoped, separated by origin and iframe partition, and never leak the master key', async () => {
+  const env = setup();
+  const config = (e, sender) => e.send({ type: 'getConfig', href: 'https://ignored.test/' }, sender);
+  const a = await config(env, PAGE);
+  assert.match(a.seed, /^[0-9a-f]{64}$/);
+  assert.ok(!JSON.stringify(a).includes(env.session.fpdSession.seedKey));
+  assert.equal((await config(env, { ...PAGE, url: 'https://site.test/elsewhere' })).seed, a.seed);
+  const b = { ...PAGE, url: 'https://second.test/', tab: { ...PAGE.tab, url: 'https://second.test/' } };
+  assert.notEqual((await config(env, b)).seed, a.seed);
+  const frame = { ...PAGE, frameId: 1, url: 'https://embed.test/frame' };
+  const framedA = (await config(env, frame)).seed;
+  assert.notEqual(framedA, a.seed);
+  assert.notEqual((await config(env, { ...frame, tab: b.tab })).seed, framedA);
+  assert.notEqual((await config(env, { ...PAGE, tab: { ...PAGE.tab, incognito: true } })).seed, a.seed);
+  const restarted = setup({ session: env.session });
+  assert.equal((await config(restarted, PAGE)).seed, a.seed);
+  assert.notEqual((await config(setup(), PAGE)).seed, a.seed);
+  assert.equal((await config(env, { ...frame, tab: { id: 8 } })).seed, null);
+  assert.equal((await config(env, { ...frame, origin: 'null' })).seed, null);
 });

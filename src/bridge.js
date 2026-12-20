@@ -21,7 +21,7 @@
  * silently if you forget.
  *
  * Bootstrap order: at document_start this script asks the background for the
- * current salt, settings and pause state through runtime.sendMessage. That
+ * current scoped seed, settings and pause state through runtime.sendMessage. That
  * wake also (re)creates the browser-session salt on the background side,
  * where storage.session is a supported trusted context. Shipped defaults stay
  * active until the asynchronous response arrives, so very early page reads
@@ -54,7 +54,7 @@
     if (!res) return;
     delivered = true;
     send({
-      salt: res.salt,
+      seed: res.seed,
       settings: res.settings,
       allowlisted: res.allowlisted
     });

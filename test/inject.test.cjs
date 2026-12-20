@@ -22,7 +22,7 @@ const METRICS = {
   fontBoundingBoxDescent: 4
 };
 
-function setup({ origin = 'https://one.example', day = '2026-09-05', offscreen = true,
+function setup({ origin = 'https://one.example', day = '2026-09-05', seed = 'a'.repeat(64), offscreen = true,
                  prototypeGeometry = false } = {}) {
   const timers = [];
   const events = [];
@@ -231,7 +231,7 @@ function setup({ origin = 'https://one.example', day = '2026-09-05', offscreen =
   const configure = (message) => sandbox.document.dispatchEvent(new CustomEvent('__fpd_config', {
     detail: JSON.stringify(message)
   }));
-  configure({ salt: 'test-session' });
+  configure({ seed });
   return {
     ...sandbox, host, originals, configure,
     evaluate(code) { return vm.runInContext(code, context); },
@@ -285,17 +285,18 @@ for (const ctor of ['HTMLCanvasElement', 'OffscreenCanvas']) {
   });
 }
 
-test('text jitter is consistent across canvas types, rotates with origin and day, and seals its salt', () => {
+test('text jitter is consistent across canvas types, is stable across dates and seals its seed', () => {
   const width = (env, ctor = 'HTMLCanvasElement') => new env[ctor]().getContext('2d').measureText('probe').width;
   const env = setup();
   const baseline = width(env);
   assert.equal(width(env, 'OffscreenCanvas'), baseline);
   assert.equal(width(setup()), baseline);
   assert.notEqual(width(setup({ origin: 'https://two.example' })), baseline);
-  assert.notEqual(width(setup({ day: '2026-09-06' })), baseline);
+  assert.equal(width(setup({ day: '2026-09-06' })), baseline);
+  assert.notEqual(width(setup({ seed: 'b'.repeat(64) })), baseline);
   // The first delivered salt is sealed: a later page-dispatched event cannot
   // rotate the persona mid-document.
-  env.configure({ salt: 'another-session' });
+  env.configure({ seed: 'b'.repeat(64) });
   assert.equal(width(env), baseline, 'salt cannot be rotated after first delivery');
 });
 
@@ -568,7 +569,7 @@ test('rect damping preserves empty, collapsed and very small dimensions', () => 
   }
 });
 
-test('rect seeds rotate with origin, day and session salt', () => {
+test('rect seeds vary across origins and sessions but not dates', () => {
   const bounds = env => {
     env.configure({ settings: { clientRects: true } });
     return new env.Element().getBoundingClientRect().toJSON();
@@ -577,8 +578,9 @@ test('rect seeds rotate with origin, day and session salt', () => {
   const first = bounds(env);
   assert.deepEqual(bounds(setup()), first);
   assert.notDeepEqual(bounds(setup({ origin: 'https://two.example' })), first);
-  assert.notDeepEqual(bounds(setup({ day: '2026-09-06' })), first);
-  env.configure({ salt: 'new-session' });   // ignored: salt already sealed
+  assert.deepEqual(bounds(setup({ day: '2026-09-06' })), first);
+  assert.notDeepEqual(bounds(setup({ seed: 'b'.repeat(64) })), first);
+  env.configure({ seed: 'b'.repeat(64) });   // ignored: salt already sealed
   assert.deepEqual(bounds(env), first, 'rect seeds keep a sealed salt');
 });
 
@@ -793,7 +795,7 @@ test('hardened config channel rejects unknown keys, wrong types and forged salt'
   for (const raw of ['{broken', 'null', '[]', '"text"', '42', '{}']) dispatch(raw);
   assert.equal(width(), baseline);
   // A forged salt cannot rotate the sealed persona...
-  env.configure({ salt: 'forged-salt' });
+  env.configure({ seed: 'b'.repeat(64) });
   assert.equal(width(), baseline);
   // ...unknown settings keys and non-boolean values are rejected...
   env.configure({ settings: { bogus: true } });

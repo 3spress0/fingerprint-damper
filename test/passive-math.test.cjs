@@ -554,7 +554,7 @@ test('Math rounding is stable and bounded across all covered functions', () => {
       Math.imul === native.math.imul && Math.fround === native.math.fround && Math.PI === native.math.PI;
   })()`), true);
   const first = env.evaluate('Math.sin(1)');
-  env.configure({ salt: 'different-salt' });
+  env.configure({ seed: 'b'.repeat(64) });
   assert.equal(env.evaluate('Math.sin(1)'), first, 'rounding is uniform, not origin/session jitter');
   for (let i = 0; i < 3; i++) {
     env.configure({ settings: { mathRounding: false } });

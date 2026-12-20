@@ -11,7 +11,8 @@ hashes, battery level, CPU cores, optional audio/locale/timezone/etc.), and offe
 additional tiers: user-opted-in network blocking via `declarativeNetRequest` (ships disabled)
 and a default-off "global lockdown" tier that applies browser-enforced CSP/header rules. It
 has no server, collects no data, and stores only local settings plus a per-browser-session
-salt used to derive stable damping seeds.
+key used to derive stable partition seeds. Top-level and frame origins
+are used locally for derivation, never logged or transmitted.
 
 ## Why `<all_urls>` and MAIN-world injection are required
 
@@ -44,8 +45,7 @@ real Firefox; removing it without native testing risks breaking the documented p
 ## Data handling / privacy
 
 - All settings storage is local (`storage.local` for persistent settings, `storage.session`
-  for the session salt - the background is the only context that touches the salt;
-  content/script pages never get `storage.session` access).
+  for the session key; only derived partition seeds are delivered to pages).
 - No analytics, telemetry, remote filter updates, or network calls originate from the
   extension. The only network effect is the user-enabled DNR blocking rules.
 - `manifest.json` declares `"data_collection_permissions": {"required": ["none"]}`.

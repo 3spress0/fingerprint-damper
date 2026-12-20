@@ -57,9 +57,10 @@ const DEFAULTS = {
  * storage.session, which the browser clears when the session ends.
  */
 const SALT_RE = /^[0-9a-f]{64}$/;
-const SESSION_KEY = 'fpdSession';   // { salt, settings, allowlist }
+const SESSION_KEY = 'fpdSession';   // { seedKey, settings, allowlist }
 
 let sessionSalt = null;
+let partitionKey;
 
 function makeSalt() {
   const bytes = new Uint8Array(32);
@@ -78,7 +79,7 @@ async function readSession() {
 /*
  * Read (or create) the salt and mirror the full current state into
  * session storage:
- *   { salt, settings (public, lockdown keys excluded), allowlist }
+ *   { seedKey, settings (public, lockdown keys excluded), allowlist }
  *
  * The mirror serves two purposes:
  *  - the SALT survives MV3 event-page restarts (Firefox keeps storage.session
@@ -93,12 +94,12 @@ async function readSession() {
 async function sessionSnapshot() {
   if (!sessionSalt) {
     const existing = await readSession();
-    if (existing && SALT_RE.test(existing.salt || '')) sessionSalt = existing.salt;
+    if (existing && SALT_RE.test(existing.seedKey || '')) sessionSalt = existing.seedKey;
   }
   if (!sessionSalt) sessionSalt = makeSalt();
   const [settings, allowlist] = await Promise.all([getSettings(), getAllowlist()]);
   const value = {
-    salt: sessionSalt,
+    seedKey: sessionSalt,
     settings: publicSettings(settings),
     allowlist
   };
@@ -106,6 +107,25 @@ async function sessionSnapshot() {
     await api.storage.session.set({ [SESSION_KEY]: value });
   } catch (_) {}
   return value;
+}
+
+// Only the derived value crosses into the page world. Use browser-provided
+// sender metadata, never the URL claimed in the runtime message.
+async function scopedSeed(seedKey, sender) {
+  const frame = originOf(sender.origin ?? sender.url);
+  const top = sender.frameId === 0 ? frame : originOf(sender.tab?.url);
+  const isWeb = value => value && /^https?:\/\//.test(value);
+  if (!sender.tab || !isWeb(frame) || !isWeb(top)) return null;
+
+  if (!partitionKey) {
+    const bytes = Uint8Array.from(seedKey.match(/../g), hex => parseInt(hex, 16));
+    partitionKey = crypto.subtle.importKey('raw', bytes,
+      { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  }
+  const scope = JSON.stringify(['fpd-seed-v1', top, frame,
+    sender.tab.cookieStoreId ?? '', sender.tab.incognito === true]);
+  const digest = await crypto.subtle.sign('HMAC', await partitionKey, new TextEncoder().encode(scope));
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
 // tabId -> { origin, counts }
@@ -265,7 +285,7 @@ api.runtime.onMessage.addListener((msg, sender) => {
       // answer the bridge from it.
       const snapshot = await sessionSnapshot();
       const origin = originOf(sender.url);
-      return { salt: snapshot.salt, settings: snapshot.settings,
+      return { seed: await scopedSeed(snapshot.seedKey, sender), settings: snapshot.settings,
         allowlisted: !!origin && snapshot.allowlist.includes(origin) };
     })();
   }
