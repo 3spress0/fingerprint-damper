@@ -180,13 +180,18 @@ function setup(options = {}) {
       }
     },
     tabs: { async query() { await operation('tabs.query'); return [PAGE.tab]; },
-      async sendMessage() {},
+      async sendMessage(tabId, msg, target) {
+        if (msg.type === 'tabConfigStatus') {
+          await operation('tabConfigStatus', { tabId, target });
+          return options.tabReport;
+        }
+      },
       onRemoved: { addListener: fn => { events.removed = fn; } },
       onUpdated: { addListener: fn => { events.updated = fn; } } },
     action: { async setBadgeText() {}, async setBadgeBackgroundColor() {} }
   };
   const context = vm.createContext({
-    browser, URL, TextEncoder,
+    browser, URL, TextEncoder, setTimeout, clearTimeout,
     crypto: require('node:crypto').webcrypto
   });
   vm.runInContext(core, context);
@@ -428,4 +433,20 @@ test('config seeds are session-scoped, separated by origin and iframe partition,
   assert.notEqual((await config(setup(), PAGE)).seed, a.seed);
   assert.equal((await config(env, { ...frame, tab: { id: 8 } })).seed, null);
   assert.equal((await config(env, { ...frame, origin: 'null' })).seed, null);
+});
+
+
+test('popup checks the top frame and distinguishes missing, stale, and forwarded config', async () => {
+  const request = env => env.send({ type: 'popupData', tabStatus: true });
+  const base = { origin: 'https://site.test', allowlisted: false, canvas: true, webgl: true, seeded: true };
+  for (const [tabReport, wanted] of [
+    [null, 'unreachable'], [{ ...base, origin: 'https://else.test' }, 'unreachable'],
+    [{ ...base, allowlisted: true }, 'waiting'], [{ ...base, canvas: false }, 'waiting'],
+    [{ ...base, seeded: false }, 'noSeed'], [base, 'forwarded']
+  ]) {
+    const env = setup({ tabReport });
+    assert.equal((await request(env)).configStatus, wanted);
+    assert.deepEqual(env.calls.find(call => call.name === 'tabConfigStatus').args,
+      { tabId: PAGE.tab.id, target: { frameId: 0 } });
+  }
 });

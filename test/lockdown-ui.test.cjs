@@ -26,13 +26,13 @@ class Element {
 }
 function ui(page, initial = {}) {
   const ids = ['safe', 'risky', 'paused-sites', 'resume-all', 'lockdown', 'lock-max', 'lock-off', 'policy-status', 'save-error', 'saved',
-    'origin', 'counts', 'allow', 'opts', 'action-error', 'status-pill', 'lockdown-pill'];
+    'origin', 'counts', 'allow', 'opts', 'action-error', 'status-pill', 'lockdown-pill', 'config-status'];
   const nodes = Object.fromEntries(ids.map(id => [id, new Element(['resume-all', 'lock-max', 'lock-off', 'allow'].includes(id) ? 'button' : 'div')]));
   const flatten = node => [node, ...node.children.flatMap(flatten)];
   const document = { getElementById: id => nodes[id], createElement: tag => new Element(tag),
     querySelectorAll: () => Object.values(nodes).flatMap(flatten).filter(node => ['input', 'button'].includes(node.tag)) };
   const state = { data: { settings: {}, counts: {}, origin: 'https://site.test', allowlisted: false,
-    policyStatus: { state: 'synced', ruleCount: 0 }, ...initial }, confirm: false, messages: [], reloads: 0, closed: false, failure: null };
+    configStatus: 'forwarded', policyStatus: { state: 'synced', ruleCount: 0 }, ...initial }, confirm: false, messages: [], reloads: 0, closed: false, failure: null };
   const browser = { runtime: {
     async sendMessage(msg) {
       state.messages.push(copy(msg));
@@ -152,18 +152,18 @@ test('popup keeps global lockdown distinct from per-site API pause', async () =>
   assert.match(env.nodes.counts.children[0].textContent, /API patches paused/);
 });
 
-test('popup status pill shows Protected when damping is active', async () => {
+test('popup status pill shows Settings sent only after forwarding', async () => {
   const env = ui('popup');
   await env.ready();
-  assert.equal(env.nodes['status-pill'].textContent, 'Protected');
+  assert.equal(env.nodes['status-pill'].textContent, 'Settings sent');
   assert.match(env.nodes['status-pill'].className, /protected/);
   assert.equal(env.nodes['lockdown-pill'].hidden, true, 'no lockdown pill without active controls');
 });
 
-test('popup status pill shows Paused when the site is allowlisted', async () => {
+test('popup status pill shows Pause sent when the site is allowlisted', async () => {
   const env = ui('popup', { allowlisted: true });
   await env.ready();
-  assert.equal(env.nodes['status-pill'].textContent, 'Paused');
+  assert.equal(env.nodes['status-pill'].textContent, 'Pause sent');
   assert.match(env.nodes['status-pill'].className, /paused/);
 });
 
@@ -222,4 +222,21 @@ test('popup does not overwrite newer global state with a stale off confirmation'
   await env.nodes['lock-off'].fire();
   assert.match(env.nodes['policy-status'].textContent, /controls selected globally/);
   assert.doesNotMatch(env.nodes['policy-status'].textContent, /off for future/);
+});
+
+test('popup does not claim protection when the browser did not confirm delivery', async () => {
+  const env = ui('popup', { configStatus: 'unreachable', settings: { canvas: true, webgl: false } });
+  await env.ready();
+  assert.equal(env.nodes['status-pill'].textContent, 'Not verified');
+  assert.match(env.nodes['config-status'].textContent, /No response.*Canvas: on. WebGL: off/);
+  assert.equal(env.state.messages[0].tabStatus, true);
+});
+
+test('popup stays open after pausing so the owner can read the status', async () => {
+  const env = ui('popup');
+  await env.ready();
+  await env.nodes.allow.fire();
+  assert.equal(env.state.closed, false);
+  assert.equal(env.nodes['status-pill'].textContent, 'Pause sent');
+  assert.ok(env.state.messages.some(msg => msg.type === 'toggleAllowlist'));
 });
