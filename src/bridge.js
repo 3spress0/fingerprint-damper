@@ -34,30 +34,36 @@
 
   const api = typeof browser !== 'undefined' ? browser : chrome;
 
-  function send(msg) {
-    try {
-      document.dispatchEvent(new CustomEvent('__fpd_config', {
-        detail: JSON.stringify(msg)
-      }));
-    } catch (_) {}
-  }
-
-  let delivered = false;
+  let lastForwarded = null;
+  let requestId = 0;
 
   async function deliver() {
+    const id = ++requestId;
     let res;
     try {
-      res = await api.runtime.sendMessage({ type: 'getConfig', href: location.href });
+      res = await api.runtime.sendMessage({ type: 'getConfig' });
     } catch (_) {
       return;   // background not ready; shipped defaults stay in force
     }
-    if (!res) return;
-    delivered = true;
-    send({
-      seed: res.seed,
-      settings: res.settings,
-      allowlisted: res.allowlisted
-    });
+    if (id !== requestId || !res || !res.settings ||
+        typeof res.allowlisted !== 'boolean') return;
+    try {
+      document.dispatchEvent(new CustomEvent('__fpd_config', {
+        detail: JSON.stringify({
+          seed: res.seed,
+          settings: res.settings,
+          allowlisted: res.allowlisted
+        })
+      }));
+      // Extension-only status; never return the seed or any sampled values.
+      lastForwarded = {
+        origin: location.origin,
+        allowlisted: res.allowlisted,
+        seeded: typeof res.seed === 'string' && /^[0-9a-f]{64}$/.test(res.seed),
+        canvas: res.settings.canvas === true,
+        webgl: res.settings.webgl === true
+      };
+    } catch (_) {}
   }
 
   // The MAIN script announces itself; if we missed it, deliver anyway.
@@ -84,12 +90,13 @@
     }, 700);
   });
 
-  // Live-apply page API settings and pause/resume changes.
+  // The popup asks only the top-frame bridge what it forwarded. This
+  // cannot prove that page-world hooks are installed or untampered.
   api.runtime.onMessage.addListener((msg) => {
-    if (!msg || msg.type !== 'configChanged') return;
-    delivered = false;
-    deliver();
+    if (!msg) return;
+    if (msg.type === 'tabConfigStatus') {
+      return Promise.resolve(lastForwarded || { origin: location.origin, waiting: true });
+    }
+    if (msg.type === 'configChanged') deliver();
   });
-
-  void delivered;
 })();

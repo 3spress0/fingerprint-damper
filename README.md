@@ -58,6 +58,15 @@ node --test test/*.test.cjs
 ./package.sh --verify
 ```
 
+## Check the current tab
+
+Open the toolbar popup on the page you are testing. **Settings sent** means the
+top-frame bridge forwarded the current Canvas and WebGL settings. **Pause sent**
+means it forwarded the site's pause setting. **Not verified** means the bridge
+hasn't confirmed the current settings; reload and check site access in Firefox.
+These statuses do not prove the page-world hooks ran. Use an on/off canvas
+comparison to verify behavior.
+
 ## Limitations
 
 Fingerprint Damper is not a complete anti-fingerprinting solution.

@@ -271,6 +271,26 @@ async function saveAllowlist(list) {
   }
 }
 
+async function tabConfigStatus(tab, origin, paused, settings) {
+  if (!Number.isInteger(tab?.id) || !origin || !/^https?:\/\//.test(origin)) return 'notApplicable';
+  let timer;
+  try {
+    const result = await Promise.race([
+      api.tabs.sendMessage(tab.id, { type: 'tabConfigStatus' }, { frameId: 0 }),
+      new Promise(resolve => { timer = setTimeout(() => resolve(null), 600); })
+    ]);
+    if (!result || result.origin !== origin) return 'unreachable';
+    if (result.waiting || result.allowlisted !== paused ||
+        result.canvas !== settings.canvas || result.webgl !== settings.webgl) return 'waiting';
+    if (!paused && result.seeded !== true) return 'noSeed';
+    return 'forwarded';
+  } catch (_) {
+    return 'unreachable';
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // ------------------------------------------------------------------ messages
 api.runtime.onMessage.addListener((msg, sender) => {
   if (!msg || typeof msg !== 'object') return;
@@ -314,8 +334,11 @@ api.runtime.onMessage.addListener((msg, sender) => {
       const tab = tabs[0];
       const origin = tab ? originOf(tab.url) : null;
       const entry = tab ? tabStats.get(tab.id) : null;
-      return { origin, settings, labels: LABELS, policyStatus,
-        allowlisted: !!origin && allowlist.includes(origin), counts: entry ? entry.counts : {} };
+      const allowlisted = !!origin && allowlist.includes(origin);
+      const configStatus = msg.tabStatus === true
+        ? await tabConfigStatus(tab, origin, allowlisted, settings) : undefined;
+      return { origin, settings, labels: LABELS, policyStatus, configStatus,
+        allowlisted, counts: entry ? entry.counts : {} };
     });
   }
 

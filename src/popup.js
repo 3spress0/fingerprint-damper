@@ -49,9 +49,21 @@ function render(data) {
   const count = FPDLockdown.keys.filter(key => data.settings && data.settings[key]).length;
 
   const pill = document.getElementById('status-pill');
+  const forwarded = data.configStatus === 'forwarded';
+  const configNotes = {
+    notApplicable: 'Tab verification is available on regular HTTP and HTTPS pages.',
+    unreachable: 'No response from this tab. Reload and check that Firefox allows the add-on on this site.',
+    waiting: 'The current settings have not reached this tab yet. Reload and open this popup again.',
+    noSeed: 'Settings sent, but no site seed was received. Reload and check again.',
+    forwarded: 'Settings sent to this tab. Run an on/off test to verify the effect.'
+  };
+  document.getElementById('config-status').textContent =
+    (configNotes[data.configStatus] || '') +
+    (data.origin ? ` Canvas: ${data.settings.canvas ? 'on' : 'off'}. WebGL: ${data.settings.webgl ? 'on' : 'off'}.` : '');
   if (!data.origin) { pill.className = 'pill neutral'; pill.textContent = 'No page'; }
-  else if (data.allowlisted) { pill.className = 'pill paused'; pill.textContent = 'Paused'; }
-  else { pill.className = 'pill protected'; pill.textContent = 'Protected'; }
+  else if (!forwarded) { pill.className = 'pill neutral'; pill.textContent = 'Not verified'; }
+  else if (data.allowlisted) { pill.className = 'pill paused'; pill.textContent = 'Pause sent'; }
+  else { pill.className = 'pill protected'; pill.textContent = 'Settings sent'; }
   const lockPill = document.getElementById('lockdown-pill');
   lockPill.hidden = count === 0;
   lockPill.textContent = `${count} lockdown control${count === 1 ? '' : 's'} active`;
@@ -66,7 +78,7 @@ function render(data) {
 }
 
 async function load() {
-  const data = await api.runtime.sendMessage({ type: 'popupData' });
+  const data = await api.runtime.sendMessage({ type: 'popupData', tabStatus: true });
   if (!data || !data.settings) throw new Error('Unable to read settings.');
   render(data);
 }
@@ -91,7 +103,8 @@ document.getElementById('allow').addEventListener('click', () => action(async ()
   if (!result || !result.ok) throw new Error(result && result.error || 'Pause failed.');
   // v1.2.0: pause/resume is a pass-through flag applied live to open pages;
   // no reload is forced anymore. A reload only helps if a page cached values.
-  window.close();
+  await load();
+  if (result.warning) document.getElementById('action-error').textContent = result.warning;
 }));
 document.getElementById('lock-off').addEventListener('click', () => action(async () => {
   const result = await api.runtime.sendMessage({ type: 'disableLockdown' });
