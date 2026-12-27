@@ -87,6 +87,8 @@ These are two different risks:
   The reported classification accuracy depends on the experimental conditions.
   The authors reported disclosure to browser vendors; this does not establish
   that any particular browser version is affected or fixed.
+  In particular, Table II lists Firefox 128, Chrome 139, and Safari 18; the
+  reported experiments do not establish exposure on Firefox 142+.
 
 Neither technique has been independently evaluated against Fingerprint Damper.
 An extension's local API controls and browser-native privacy controls are
