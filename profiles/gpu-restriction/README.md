@@ -20,4 +20,17 @@ References: [Mozilla WebGL instructions](https://support.mozilla.org/en-US/kb/up
 
 - Syntax and isolated preference-call check: exactly the two expected preference assignments, no additional actions.
 - Official Firefox 162.0.1 Linux release archive: SHA-256 verified against Mozilla's release checksum list. Started separate clean and restricted local headless profiles and rendered a local-only capability page. Both exited successfully and displayed WebGL 1/2 unavailable, WebGPU unavailable, and 2D canvas available. The restricted profile recorded `webgl.disabled = true`; WebGPU is already disabled by default on this configuration. The screenshots matched exactly. **This is a startup/compatibility check, not evidence that the settings changed GPU access on GPU-capable hardware.** No side-channel attack was run.
-- Independent source review confirmed the documented names and platform caveats. A GPU-capable desktop acceptance check remains open; no current attack mitigation effectiveness is established. Recheck preferences after major Firefox updates.
+- Independent source review confirmed the documented names and platform caveats. No current side-channel mitigation effectiveness is established. Recheck preferences after major Firefox updates.
+
+### Windows desktop acceptance
+
+Firefox 162.0.2 on Windows 11, on the user's RTX 4080 SUPER desktop. Two clean isolated headless profiles opened a local static page; the restricted profile used a byte-identical copy of the committed configuration (SHA-256 `ac16f12110e6706aee1eab138985e59990bf3e25f19e6792593e898d6edc42f0`). Both preferences persisted and both launches exited successfully.
+
+| Local API availability | Default profile | Restricted profile |
+| --- | --- | --- |
+| WebGL 1 context | Available | Unavailable |
+| WebGL 2 context | Available | Unavailable |
+| WebGPU interface | Available | Unavailable |
+| 2D canvas | Available | Available |
+
+A repeat of the restricted run with the exact committed file produced the same screenshot. This verifies direct API availability changed on this machine; not hardware scheduling isolation, general fingerprint anonymity, or a verified GPUScope countermeasure. No other tabs, third-party websites or attack scripts were tested; the normal profile was untouched.
