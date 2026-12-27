@@ -30,6 +30,13 @@
     background: color-mix(in srgb, #d98b2b 10%, transparent);
     font-size: 12px; border-radius: 0 6px 6px 0;
   }
+  #gpu-profile-config {
+    display: block; width: 100%; box-sizing: border-box; resize: vertical;
+    font: 12px/1.5 ui-monospace, monospace; padding: 8px;
+    margin-top: 6px; border: 1px solid GrayText; border-radius: 6px;
+    color: CanvasText; background: Canvas;
+  }
+  #gpu-profile-status { min-height: 1.5em; font-size: 12px; }
   .paused-site {
     display: flex; gap: 10px; align-items: center; justify-content: space-between;
     padding: 7px 10px; border-radius: 7px;
@@ -67,6 +74,33 @@
     accept that.
   </div>
 
+  <section aria-labelledby="gpu-profile-heading">
+    <h2 id="gpu-profile-heading">Native graphics API restriction - manual</h2>
+    <p>Restrict WebGL and WebGPU using a separate Firefox profile, not an add-on switch.
+      Fingerprint Damper does not change these preferences for you.</p>
+    <div class="warn" id="gpu-profile-warning">
+      Graphics-heavy sites may stop working. This is not GPU hardware isolation
+      or a verified fix for GPUScope or other GPU side channels.
+    </div>
+    <details>
+      <summary>Show optional profile configuration</summary>
+      <ol class="d">
+        <li>Create a separate profile at <code>about:profiles</code>.</li>
+        <li>Close that profile. Save the settings below as <code>user.js</code> in its Root Directory;
+          do not overwrite an existing file.</li>
+        <li>Restart the dedicated profile and confirm both settings in <code>about:config</code>.</li>
+      </ol>
+      <label for="gpu-profile-config">Firefox profile settings</label>
+      <textarea id="gpu-profile-config" readonly rows="3" spellcheck="false" aria-describedby="gpu-profile-warning">user_pref("webgl.disabled", true);
+user_pref("dom.webgpu.enabled", false);</textarea>
+      <button id="gpu-profile-copy" type="button" hidden>Copy settings</button>
+      <p id="gpu-profile-status" role="status" aria-live="polite"></p>
+      <p class="d">To undo, close the dedicated profile, remove only the configuration file you added,
+        restart and reset both preferences to their defaults in <code>about:config</code>.
+        Removing the file alone is insufficient.</p>
+    </details>
+  </section>
+
   <h2>Paused sites</h2>
   <p class="d">API patches are paused live on these origins (hooks stay installed but pass through).
     Pausing or resuming here never changes the ad-network switch or global lockdown rules.</p>
@@ -91,5 +125,7 @@
   <div id="saved" role="status">Saved - reload affected pages</div>
   <script src="lockdown.js"></script>
   <script src="options.js"></script>
+  <script src="gpu-profile-ui.js"></script>
 </body>
 </html>
+
