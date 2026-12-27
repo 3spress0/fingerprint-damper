@@ -53,7 +53,23 @@ alone. Float/integer formats, unusual views, pixel-pack-buffer offset paths, sha
 limits, non-debug extensions and all worker WebGL stay native. This is hash damping, not a
 complete GPU persona or graphics sandbox.
 
-### GPU timing and activity leakage
+The default hardware-capacity control reports 8 for `navigator.hardwareConcurrency` and, only
+when the browser already has a configurable `Navigator.prototype.deviceMemory` getter, reports
+8 there too. It never adds `deviceMemory` to Firefox or changes worker navigators. Native getter
+receiver errors still occur before a value is masked; disabling/allowlisting restores native
+values/descriptors.
+
+WebRTC address filtering is an opt-in page-world compatibility layer. It withholds host,
+server-reflexive and peer-reflexive candidates from `icecandidate` listeners/property handlers,
+`createOffer()`/`createAnswer()` results, `setLocalDescription()` input, and local-description
+getters. It leaves relay/TURN candidates available. While enabled, `getStats()` resolves to a
+new `Map` whose local-candidate values retain non-address metadata but neutralize modern and
+legacy address/port fields; this deliberately changes the native report identity. Remote
+candidate records, connection timing, broader WebRTC operations, existing references, early page
+code, other realms and browser transport are not controlled. A page can still detect or replace
+these hooks, so this is not equivalent to browser-enforced relay-only ICE policy.
+
+## GPU timing and activity leakage
 
 The WebGL control reduces selected page-visible identifying values. It does not
 isolate GPU hardware, govern the browser's GPU process, partition GPU command
@@ -83,22 +99,6 @@ A successful local Canvas or WebGL functionality check, a changed hash, or
 reduced exposure of adapter information is not evidence that a GPU timing
 side channel is closed. No new GPU permissions, browser preferences, or
 hardware-acceleration changes are introduced by this documentation.
-
-The default hardware-capacity control reports 8 for `navigator.hardwareConcurrency` and, only
-when the browser already has a configurable `Navigator.prototype.deviceMemory` getter, reports
-8 there too. It never adds `deviceMemory` to Firefox or changes worker navigators. Native getter
-receiver errors still occur before a value is masked; disabling/allowlisting restores native
-values/descriptors.
-
-WebRTC address filtering is an opt-in page-world compatibility layer. It withholds host,
-server-reflexive and peer-reflexive candidates from `icecandidate` listeners/property handlers,
-`createOffer()`/`createAnswer()` results, `setLocalDescription()` input, and local-description
-getters. It leaves relay/TURN candidates available. While enabled, `getStats()` resolves to a
-new `Map` whose local-candidate values retain non-address metadata but neutralize modern and
-legacy address/port fields; this deliberately changes the native report identity. Remote
-candidate records, connection timing, broader WebRTC operations, existing references, early page
-code, other realms and browser transport are not controlled. A page can still detect or replace
-these hooks, so this is not equivalent to browser-enforced relay-only ICE policy.
 
 ## Experimental Math rounding
 
