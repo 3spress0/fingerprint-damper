@@ -34,3 +34,15 @@ Firefox 162.0.2 on Windows 11, on the user's RTX 4080 SUPER desktop. Two clean i
 | 2D canvas | Available | Available |
 
 A repeat of the restricted run with the exact committed file produced the same screenshot. This verifies direct API availability changed on this machine; not hardware scheduling isolation, general fingerprint anonymity, or a verified GPUScope countermeasure. No other tabs, third-party websites or attack scripts were tested; the normal profile was untouched.
+
+### Restart and rollback acceptance
+
+Using the same closed, disposable Windows Firefox 162.0.2 profile, verified three additional successful local-page launches:
+
+| State | WebGL 1/2 | WebGPU interface | 2D canvas |
+| --- | --- | --- | --- |
+| Restart with exact configuration | Unavailable | Unavailable | Available |
+| Remove only the supplied configuration file | Unavailable | Unavailable | Available |
+| Reset exactly the two persisted preferences | Available | Available | Available |
+
+The first two screenshots matched the original restricted screenshot byte-for-byte; both preference values remained persisted. For the third run, the two preference entries were removed from the closed disposable profile after backing up its preferences (a file-level equivalent of restoring defaults; the about:config reset UI itself was not tested). The baseline capabilities returned. This corroborates the rollback instructions and shows that deleting the template alone is insufficient. No normal Firefox profile or other system settings were changed.
