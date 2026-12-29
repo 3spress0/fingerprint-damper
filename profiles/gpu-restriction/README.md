@@ -12,7 +12,16 @@ This can break web games, 3D maps, model viewers and other graphics-intensive si
 
 ## Undo
 
-Close the dedicated profile and remove only the `user.js` file copied above. Reopen it and reset both preferences to their defaults in `about:config`; simply deleting `user.js` does not reset values already written to the profile. The main profile is unaffected.
+**You can undo this without deleting your Firefox profile or losing its browsing data.**
+
+1. Identify the dedicated profile you created using `about:profiles`. Close that profile, leaving your normal profile untouched.
+2. In the dedicated profile's Root Directory, remove only the `user.js` file supplied by this template. Do not remove any other files, and do not delete the profile itself.
+3. Reopen the dedicated profile and visit `about:config`. Search for `webgl.disabled` and use the native **Reset** control if the preference is modified. Repeat for `dom.webgpu.enabled`. If a preference is missing, leave it missing. Do not manually force either preference to a value: Firefox defaults can vary by version and platform.
+4. Restart the dedicated profile and confirm the preferences are at their browser defaults. If a preference still appears modified, check whether another user or administrator configuration manages it; do not overwrite that configuration.
+
+Removing the file alone is insufficient because Firefox persists preference values in the profile. The normal profile is unaffected. Restoring defaults does not guarantee that graphics APIs are available on every device or browser version.
+
+For details on the native Reset control, see [Mozilla's about:config guide](https://support.mozilla.org/en-US/kb/about-config-editor-firefox).
 
 References: [Mozilla WebGL instructions](https://support.mozilla.org/en-US/kb/upgrade-graphics-drivers-use-hardware-acceleration#w_disabling-webgl), [Mozilla WebGPU preference handling](https://bugzilla.mozilla.org/show_bug.cgi?id=1987533), [Firefox profile manager](https://support.mozilla.org/en-US/kb/profile-manager-create-remove-switch-firefox-profiles).
 
