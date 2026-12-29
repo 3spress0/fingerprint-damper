@@ -69,6 +69,39 @@ candidate records, connection timing, broader WebRTC operations, existing refere
 code, other realms and browser transport are not controlled. A page can still detect or replace
 these hooks, so this is not equivalent to browser-enforced relay-only ICE policy.
 
+## GPU timing and activity leakage
+
+The WebGL control reduces selected page-visible identifying values. It does not
+isolate GPU hardware, govern the browser's GPU process, partition GPU command
+queues, or establish that a device cannot be identified through performance
+measurements. It also does not establish protection from cross-origin activity
+leakage.
+
+These are two different risks:
+
+- [DrawnApart (NDSS 2022)](https://www.ndss-symposium.org/ndss-paper/drawn-apart-a-device-identification-technique-based-on-remote-gpu-fingerprinting/)
+  reports device linkage using differences in GPU execution performance. Its
+  reported tracking improvements are research results, not tests of this extension.
+- [GPUScope (December 2026 preprint)](https://arxiv.org/abs/2612.21982) reports that
+  shared GPU resources can expose activity occurring elsewhere in the browser.
+  The reported classification accuracy depends on the experimental conditions.
+  The authors reported disclosure to browser vendors; this does not establish
+  that any particular browser version is affected or fixed.
+  In particular, Table II lists Firefox 128, Chrome 139, and Safari 18; the
+  reported experiments do not establish exposure on Firefox 142+.
+
+Neither technique has been independently evaluated against Fingerprint Damper.
+An extension's local API controls and browser-native privacy controls are
+complementary, not interchangeable. Firefox's [native fingerprinting protection](https://support.mozilla.org/en-US/kb/firefox-protection-against-fingerprinting)
+addresses selected tracking techniques; it should not be described as a verified
+fix for these side channels. The [W3C WebGPU privacy considerations](https://www.w3.org/TR/webgpu/#privacy-considerations)
+identify remaining device-specific and performance-derived signals.
+
+A successful local Canvas or WebGL functionality check, a changed hash, or
+reduced exposure of adapter information is not evidence that a GPU timing
+side channel is closed. No new GPU permissions, browser preferences, or
+hardware-acceleration changes are introduced by this documentation.
+
 ## Experimental Math rounding
 
 When enabled, these Math functions use their native implementation and then round

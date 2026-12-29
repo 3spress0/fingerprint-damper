@@ -73,6 +73,10 @@ Fingerprint Damper is not a complete anti-fingerprinting solution.
 
 Page scripts can detect some protections, workers are not fully covered, and fingerprinting methods outside JavaScript API access remain out of scope.
 
+The extension complements, rather than replaces, [Firefox's built-in fingerprinting protection](https://support.mozilla.org/en-US/kb/firefox-protection-against-fingerprinting). Its interaction with native protections has not been independently evaluated.
+
+Changing selected graphics API readouts does not isolate GPU activity between tabs or prevent GPU timing leaks. A changed hash or a successful diagnostic does not establish protection from such side channels. Some pages, including accessibility-related features, can behave differently when optional controls are enabled.
+
 See [docs/coverage.md](docs/coverage.md).
 
 ## Experimental
